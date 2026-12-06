@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>古文単語クイズ</title>
+<style>
+:root{--blue:#3198d3;--pale:#eaf6fc;--ink:#243746;--muted:#6c7d89;--line:#dce8ef;--bg:#f7fbfd}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{max-width:720px;margin:0 auto;padding:22px 16px 48px}
+header{text-align:center;padding:18px 8px 22px}h1{font-size:clamp(25px,6vw,34px);margin:4px 0 8px}p{line-height:1.7}.sub,.muted{color:var(--muted);font-size:14px}
+.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #2d66800a}
+button,.button{border:0;border-radius:12px;background:var(--blue);color:white;padding:13px 16px;font-size:15px;font-weight:700;cursor:pointer}
+button.secondary{background:var(--pale);color:#176b9d;border:1px solid #cce8f7}
+button.ghost{background:white;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{width:100%}
+.word{font-size:clamp(30px,8vw,42px);font-weight:800;text-align:center;margin:28px 0 8px}
+.answers{display:grid;gap:10px;margin:20px 0}.answer{background:white;color:var(--ink);border:1px solid var(--line);text-align:left;font-weight:600}.answer:hover{border-color:var(--blue);background:var(--pale)}
+.answer.correct{background:#e8f7ee;border-color:#56ae75;color:#176333}.answer.wrong{background:#fff0f0;border-color:#d77;color:#9a3030}
+.progress{height:8px;background:#e7eef2;border-radius:20px;overflow:hidden}.bar{height:100%;background:var(--blue);width:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.hidden{display:none!important}
+input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;margin:6px 0 12px;background:white;color:var(--ink)}
+textarea{min-height:110px;resize:vertical}.small{font-size:12px;color:var(--muted)}
+.stat{font-size:30px;font-weight:800;color:#1879b2}
+.wordlist{display:grid;gap:8px}.worditem{padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="sub">シンプルに、毎日少しずつ。</div><h1>古文単語クイズ</h1><div class="sub">古文単語 → 現代語の意味を4択で選ぼう</div></header>
+
+<section id="home">
+ <div class="panel">
+  <h2>クイズに挑戦</h2>
+  <p class="muted">出題順は毎回ランダム。答え合わせのあとに解説を確認できるよ。</p>
+  <div class="actions">
+   <button onclick="startQuiz(10)">10問モード</button>
+   <button class="secondary" onclick="startQuiz('all')">全問モード</button>
+  </div>
+  <button class="ghost full" style="margin-top:10px" onclick="startWrong()">まちがえた単語を復習</button>
+ </div>
+ <div class="panel">
+  <div class="row"><h2>単語データ</h2><span class="muted" id="count"></span></div>
+  <p class="muted">単語を追加したり、リストをまとめて登録したりできるよ。</p>
+  <button class="secondary full" onclick="showManage()">単語を管理する</button>
+ </div>
+ <div class="panel">
+  <h2>学習記録</h2>
+  <div class="row"><div><div class="muted">これまでの正答率</div><div class="stat" id="accuracy">—</div></div><div><div class="muted">回答した問題</div><div class="stat" id="attempts">0</div></div></div>
+ </div>
+</section>
+
+<section id="quiz" class="hidden">
+ <div class="panel">
+  <div class="row"><span id="qcount" class="muted"></span><span id="score" class="muted"></span></div>
+  <div class="progress" style="margin-top:10px"><div class="bar" id="bar"></div></div>
+  <div class="word" id="question"></div>
+  <p class="muted" style="text-align:center">意味を1つ選んでね</p>
+  <div class="answers" id="answers"></div>
+  <div id="feedback" class="panel hidden" style="background:var(--pale);margin:10px 0"></div>
+  <button id="next" class="full hidden" onclick="nextQuestion()">次の問題へ</button>
+  <button class="ghost full" style="margin-top:9px" onclick="goHome()">終了してトップへ</button>
+ </div>
+</section>
+
+<section id="result" class="hidden">
+ <div class="panel" style="text-align:center">
+  <h2 id="resultTitle">結果</h2><div class="stat" id="resultScore"></div>
+  <p id="resultText" class="muted"></p>
+  <button class="full" onclick="startQuiz(10)">もう一度10問</button>
+  <button class="secondary full" style="margin-top:9px" onclick="goHome()">トップへ戻る</button>
+ </div>
+ <div class="panel"><h3>今回まちがえた単語</h3><div id="wrongList" class="wordlist"></div></div>
+</section>
+
+<section id="manage" class="hidden">
+ <div class="panel">
+  <div class="row"><h2>単語を管理</h2><button class="ghost" onclick="goHome()">戻る</button></div>
+  <h3>1つずつ追加</h3>
+  <label>古文単語</label><input id="newWord" placeholder="例：あはれなり">
+  <label>意味（複数ある場合は「・」などで区切る）</label><input id="newMeaning" placeholder="例：しみじみと趣深い">
+  <button class="full" onclick="addOne()">追加する</button>
+ </div>
+ <div class="panel">
+  <h3>まとめて貼り付け</h3>
+  <p class="small">1行に「古文単語：意味」の形式で入力してね。</p>
+  <textarea id="bulk" placeholder="やがて：そのまま・すぐに&#10;すなはち：すぐに・つまり"></textarea>
+  <button class="secondary full" onclick="addBulk()">まとめて登録</button>
+ </div>
+ <div class="panel">
+  <h3>データのバックアップ・共有</h3>
+  <p class="small">このページの単語データをJSONファイルに保存したり、別の端末に読み込んだりできるよ。友達とURLで共有するには、別途ウェブ上への公開が必要だよ。</p>
+  <div class="actions"><button class="secondary" onclick="exportData()">データを書き出す</button><button class="ghost" onclick="document.getElementById('importFile').click()">データを読み込む</button></div>
+  <input id="importFile" type="file" accept="application/json" class="hidden" onchange="importData(event)">
+ </div>
+ <div class="panel">
+  <div class="row"><h3>登録済み単語</h3><span id="manageCount" class="muted"></span></div>
+  <div id="wordList" class="wordlist"></div>
+ </div>
+</section>
+<footer>学習用のたたき台です。意味は文脈で変わることがあるので、学校の教材でも確認してね。</footer>
+</main>
+<script>
+const initial = [
+["やがて","そのまま・すぐに"],["すなはち","すぐに・つまり"],["やうやう・やうやく","だんだん・しだいに"],["やをら・やはら","静かに・そっと"],["なかなかに","かえって・中途半端に"],["さすがに","そうはいってもやはり"],["かたみに","互いに"],["うたて","いやな感じに・異様に"],["なべて","すべて・一般に"],["わざと","わざわざ・特別に"],["あまた","たくさん"],["ここら・そこら","たくさん・たいそう"],["え（～打消）","～できない"],["な～そ","～するな（禁止）"],["おほかた（～打消）","まったく～ない"],["さらに（～打消）","まったく～ない"],["世に（～打消）","まったく～ない"],["たえて（～打消）","まったく～ない"],["つゆ（～打消）","少しも～ない"],["ゆめ・ゆめゆめ（～打消・禁止）","決して～ない・決して～するな"],["つやつや（～打消）","まったく～ない"],
+["をさをさ（～打消）","ほとんど～ない"],["よも（～打消し推量）","まさか～ないだろう"],["あなかしこ（～禁止）","決して～するな"],["ためらふ","気持ちを落ち着ける・静養する"],["やすらふ","ためらう・立ち止まる"],["かたらふ","語り合う・親しく交際する"],["住む","住む・男女が一緒に暮らす"],["やむ","終わる・やめる"],["うつろふ","移る・色あせる"],["みいだす","外を見る・見つめる"],["もてなす","取り扱う・振る舞う"],["あつかふ","世話をする・悩む"],["あくがる","さまよい出る・心が浮き立つ"],["あふ","結婚する・対面する"],["しほたる","涙で濡れる・しょんぼりする"],["かきくらす","悲しみに暮れる・辺りを暗くする"],["まどふ","迷う・思い悩む"],["たばかる","工夫する・だます"],["すさぶ","興じる・気の向くままにする"],["すまふ","争う・抵抗する"],["まねぶ","まねる・伝える"],["ねぶ","年をとる・大人びる"],["おきつ","心に決める・指図する"],["うれふ","嘆く・訴える"],["むすぶ","作る・結ぶ"],["とぶらふ","訪れる・見舞う"],["やつす","地味な姿になる・目立たなくする"],["さはる","差し支える・妨げになる"],["かしこまる","恐れ敬う・恐縮する"],["かこつ","不平を言う・嘆く"],["わく","区別する・判断する"],["つつむ","遠慮する・包み隠す"],["あらまほし","理想的だ・好ましい"],["らうらうじ","洗練されている・巧みだ"],["うるせし","賢い・優れている"],["はかばかし","しっかりしている・はきはきしている"]
+];
+let words=load("kobun_words",initial), wrong=new Set(load("kobun_wrong",[])), stats=load("kobun_stats",{right:0,total:0});
+let questions=[],index=0,score=0,missed=[],locked=false;
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function save(){localStorage.setItem("kobun_words",JSON.stringify(words));localStorage.setItem("kobun_wrong",JSON.stringify([...wrong]));localStorage.setItem("kobun_stats",JSON.stringify(stats))}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function show(id){["home","quiz","result","manage"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id))}
+function goHome(){show("home");refresh()}
+function refresh(){document.getElementById("count").textContent=words.length+"語 登録中";document.getElementById("accuracy").textContent=stats.total?Math.round(stats.right/stats.total*100)+"%":"—";document.getElementById("attempts").textContent=stats.total}
+function startQuiz(n){if(words.length<4){alert("4語以上登録してね");return}questions=shuffle(words).slice(0,n==="all"?words.length:Math.min(n,words.length));index=0;score=0;missed=[];show("quiz");renderQ()}
+function startWrong(){let pool=words.filter(w=>wrong.has(w[0]));if(!pool.length){alert("復習する単語はまだないよ！");return}questions=shuffle(pool);index=0;score=0;missed=[];show("quiz");renderQ()}
+function renderQ(){locked=false;let q=questions[index];document.getElementById("qcount").textContent=`第${index+1}問 / ${questions.length}問`;document.getElementById("score").textContent=`正解 ${score}問`;document.getElementById("bar").style.width=(index/questions.length*100)+"%";document.getElementById("question").textContent=q[0];document.getElementById("feedback").classList.add("hidden");document.getElementById("next").classList.add("hidden");let distract=shuffle(words.filter(w=>w[0]!==q[0])).slice(0,3).map(w=>w[1]);let opts=shuffle([q[1],...distract]);let box=document.getElementById("answers");box.innerHTML="";opts.forEach((v,i)=>{let b=document.createElement("button");b.className="answer";b.textContent=["A","B","C","D"][i]+"　"+v;b.onclick=()=>choose(v,q,b);box.appendChild(b)})}
+function choose(v,q,btn){if(locked)return;locked=true;let ok=v===q[1];stats.total++;if(ok){score++;stats.right++;wrong.delete(q[0])}else{wrong.add(q[0]);missed.push(q);};save();[...document.querySelectorAll(".answer")].forEach(b=>{let val=b.textContent.slice(3);if(val===q[1])b.classList.add("correct");else if(b===btn)b.classList.add("wrong");b.disabled=true});let f=document.getElementById("feedback");f.classList.remove("hidden");f.innerHTML=ok?"<b>正解！</b>":"<b>おしい！正解は：</b>";f.innerHTML+="<div style='margin-top:6px'>"+escapeHtml(q[1])+"</div>";document.getElementById("next").classList.remove("hidden");document.getElementById("next").textContent=index===questions.length-1?"結果を見る":"次の問題へ";document.getElementById("score").textContent=`正解 ${score}問`;refresh()}
+function nextQuestion(){index++;if(index>=questions.length){showResult();return}renderQ()}
+function showResult(){show("result");document.getElementById("resultScore").textContent=score+" / "+questions.length+" 問正解";document.getElementById("resultText").textContent="正答率 "+Math.round(score/questions.length*100)+"%";let l=document.getElementById("wrongList");l.innerHTML="";if(!missed.length)l.textContent="全問正解！すばらしい！";else missed.forEach(w=>{let d=document.createElement("div");d.className="worditem";d.textContent=w[0]+"："+w[1];l.appendChild(d)})}
+function showManage(){show("manage");renderWords()}
+function renderWords(){document.getElementById("manageCount").textContent=words.length+"語";let l=document.getElementById("wordList");l.innerHTML="";words.forEach((w,i)=>{let d=document.createElement("div");d.className="worditem row";let s=document.createElement("span");s.textContent=w[0]+"："+w[1];let b=document.createElement("button");b.className="ghost";b.textContent="削除";b.onclick=()=>{words.splice(i,1);wrong.delete(w[0]);save();renderWords();refresh()};d.append(s,b);l.appendChild(d)})}
+function addOne(){let w=document.getElementById("newWord").value.trim(),m=document.getElementById("newMeaning").value.trim();if(!w||!m){alert("単語と意味を入力してね");return}upsert(w,m);document.getElementById("newWord").value="";document.getElementById("newMeaning").value="";renderWords();refresh()}
+function upsert(w,m){let i=words.findIndex(x=>x[0]===w);if(i>=0)words[i][1]=m;else words.push([w,m]);save()}
+function addBulk(){let lines=document.getElementById("bulk").value.split(/\n/);let n=0;lines.forEach(line=>{let p=line.split(/[：:]/);if(p.length>=2&&p[0].trim()&&p.slice(1).join(":").trim()){upsert(p[0].trim(),p.slice(1).join(":").trim());n++}});renderWords();refresh();alert(n+"語を登録・更新したよ")}
+function exportData(){let blob=new Blob([JSON.stringify({words,wrong:[...wrong],stats},null,2)],{type:"application/json"});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="古文単語クイズデータ.json";a.click();URL.revokeObjectURL(a.href)}
+function importData(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.words))throw Error();words=d.words;wrong=new Set(d.wrong||[]);stats=d.stats||{right:0,total:0};save();renderWords();refresh();alert("読み込み完了！")}catch{alert("このファイルは読み込めなかったよ")}};r.readAsText(f);e.target.value=""}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+refresh();
+</script>
+</body></html>
